@@ -23,9 +23,9 @@ La aplicación fue construida utilizando un ecosistema de desarrollo moderno:
 
 ## 🚀 Instrucciones de Instalación y Ejecución
 
-Para clonar, instalar y probar la aplicación de manera local, ejecuta los siguientes comandos en tu terminal de comandos:
+Para clonar, instalar y probar la aplicación de manera local, ejecuta los siguientes comandos en tu terminal:
 
 ### 1. Clonar el repositorio
 ```bash
-git clone [https://github.com/tu-usuario/cevicheria-la-cevicheria.git](https://github.com/tu-usuario/cevicheria-la-cevicheria.git)
-cd cevicheria-la-cevicheria
+git clone [https://github.com/jonathantejedahuaman-cmyk/la-cevicheria-restaurant.git](https://github.com/jonathantejedahuaman-cmyk/la-cevicheria-restaurant.git)
+cd la-cevicheria-restaurant
