@@ -12,6 +12,27 @@ const Servicio = () => {
   const fechaPorDefecto = "2026-08-13";
   const fechaHoyReal = "2026-08-13";
 
+  // MODAL DE TÉRMINOS Y CONDICIONES
+  const [mostrarTerminos, setMostrarTerminos] = useState(false);
+
+  // FUNCIÓN AUXILIAR UNIVERSAL: Convierte cualquier string de hora ("12:00", "05:00 PM", "17:00") a minutos del día (0-1440)
+  const convertirAHoraMinutos = (horaStr) => {
+    if (!horaStr) return 0;
+    let horaLimpia = horaStr.trim().toUpperCase();
+    let esPM = horaLimpia.includes('PM');
+    let esAM = horaLimpia.includes('AM');
+
+    horaLimpia = horaLimpia.replace('AM', '').replace('PM', '').trim();
+    let partes = horaLimpia.split(':');
+    let horas = parseInt(partes[0], 10) || 0;
+    let minutos = parseInt(partes[1], 10) || 0;
+
+    if (esPM && horas < 12) horas += 12;
+    if (esAM && horas === 12) horas = 0;
+
+    return (horas * 60) + minutos;
+  };
+
   // 1. ESTADO DE AUTENTICACIÓN DEL CLIENTE
   const [usuarioLogueado, setUsuarioLogueado] = useState(() => {
     return JSON.parse(localStorage.getItem('usuario_cevicheria')) || null;
@@ -68,7 +89,7 @@ const Servicio = () => {
   const [pedidoData, setPedidoData] = useState({ cliente: '', telefono: '', direccion: '', metodoPago: 'efectivo' });
   const [mensajePedido, setMensajePedido] = useState('');
 
-  // ESTADOS DE RESERVAS (Inicia por defecto en 13/08/2026 a las 12:00)
+  // ESTADOS DE RESERVAS
   const [reservas, setReservas] = useState([]);
   const [formData, setFormData] = useState({ 
     nombre: usuarioLogueado?.nombre || '', 
@@ -129,16 +150,16 @@ const Servicio = () => {
 
     const procesarMesas = (listaMesas) => {
       const mesasUsar = (Array.isArray(listaMesas) && listaMesas.length > 0) ? listaMesas : mesasFallback;
-      const horaSel = new Date(`${formData.fecha}T${formData.hora}:00`).getTime();
+      const minutosNuevaHora = convertirAHoraMinutos(formData.hora);
 
       const mapaCalculado = mesasUsar.map(m => {
-        const esMantenimiento = m.estado === 'Mantenimiento';
+        const esMantenimiento = m.esMantenimiento || m.estado === 'Mantenimiento';
         const ocupada = reservas.some(r => {
           if (r.estado === 'Completada' || r.estado === 'Cancelada') return false;
           if (String(r.mesa) === String(m.numero) && String(r.fecha) === String(formData.fecha)) {
-            const horaReserva = new Date(`${r.fecha}T${r.hora}:00`).getTime();
-            const difHoras = Math.abs(horaSel - horaReserva) / (1000 * 60 * 60);
-            return difHoras < 2;
+            const minutosExistente = convertirAHoraMinutos(r.hora);
+            const difMinutos = Math.abs(minutosNuevaHora - minutosExistente);
+            return difMinutos < 120;
           }
           return false;
         });
@@ -305,7 +326,6 @@ const Servicio = () => {
       return;
     }
 
-    // VALIDACIÓN DE CAPACIDAD DE LA MESA
     const mesaSeleccionadaObj = mesasMapa.find(m => String(m.numero) === String(formData.mesa));
     if (mesaSeleccionadaObj && Number(formData.personas) > Number(mesaSeleccionadaObj.capacidad)) {
       alert(`⚠️ La Mesa ${mesaSeleccionadaObj.numero} solo tiene capacidad para un máximo de ${mesaSeleccionadaObj.capacidad} personas. Por favor reduce el número de asientos o elige una mesa más grande.`);
@@ -446,30 +466,87 @@ const Servicio = () => {
           <div className="section-tag-figma center">RESERVACIONES</div>
           <h2 className="section-title-figma center" style={{ marginBottom: '20px' }}>Reserva una Mesa en el Local</h2>
 
-          <div style={{ background: '#0f172a', color: '#fff', padding: '15px 25px', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
+          {/* BANNER DE PERFIL DE USUARIO */}
+          <div style={{ 
+            background: '#ffffff', 
+            padding: '16px 24px', 
+            borderRadius: '16px', 
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 4px 15px rgba(0, 0, 0, 0.03)',
+            display: 'flex', 
+            justifyContent: 'space-between', 
+            alignItems: 'center', 
+            marginBottom: '25px',
+            flexWrap: 'wrap',
+            gap: '15px'
+          }}>
             {usuarioLogueado ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                <span style={{ fontSize: '1.2rem' }}>👤</span>
+                <div style={{ 
+                  width: '45px', 
+                  height: '45px', 
+                  borderRadius: '50%', 
+                  background: '#fff7ed', 
+                  color: '#e65c2b', 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center', 
+                  fontSize: '1.2rem',
+                  fontWeight: 'bold',
+                  border: '1px solid #ffedd5'
+                }}>
+                  👤
+                </div>
                 <div>
-                  <strong>Bienvenido, {usuarioLogueado.nombre}</strong>
-                  <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                    Correo: {usuarioLogueado.email} | DNI: {usuarioLogueado.dni} | Dir: {usuarioLogueado.direccion || 'No registrada'}
+                  <div style={{ color: '#0f172a', fontWeight: '700', fontSize: '1.05rem' }}>
+                    Bienvenido, <span style={{ color: '#e65c2b', textTransform: 'capitalize' }}>{usuarioLogueado.nombre}</span>
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px' }}>
+                    📧 {usuarioLogueado.email} &nbsp;|&nbsp; 🪪 DNI: {usuarioLogueado.dni} &nbsp;|&nbsp; 📍 {usuarioLogueado.direccion || 'Sede Principal'}
                   </div>
                 </div>
               </div>
             ) : (
-              <div>
-                <strong>⚠️ Debes iniciar sesión con tu cuenta de cliente para realizar una reserva.</strong>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Protección de seguridad activa contra cuentas no verificadas.</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <span style={{ fontSize: '1.3rem' }}>🔒</span>
+                <div>
+                  <strong style={{ color: '#0f172a', fontSize: '0.95rem' }}>Inicia sesión para reservar tu mesa</strong>
+                  <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Accede con tu cuenta para confirmar tu asistencia de forma segura.</div>
+                </div>
               </div>
             )}
 
             {usuarioLogueado ? (
-              <button onClick={cerrarSesion} style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
-                Cerrar Sesión
+              <button 
+                onClick={cerrarSesion} 
+                style={{ 
+                  background: '#fef2f2', 
+                  color: '#ef4444', 
+                  border: '1px solid #fecaca', 
+                  padding: '9px 18px', 
+                  borderRadius: '10px', 
+                  cursor: 'pointer', 
+                  fontWeight: '600',
+                  fontSize: '0.85rem'
+                }}
+              >
+                🚪 Cerrar Sesión
               </button>
             ) : (
-              <button onClick={() => setMostrarModalAuth(true)} style={{ background: '#e65c2b', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+              <button 
+                onClick={() => setMostrarModalAuth(true)} 
+                style={{ 
+                  background: '#e65c2b', 
+                  color: '#ffffff', 
+                  border: 'none', 
+                  padding: '10px 20px', 
+                  borderRadius: '10px', 
+                  cursor: 'pointer', 
+                  fontWeight: '600',
+                  fontSize: '0.9rem',
+                  boxShadow: '0 2px 8px rgba(230, 92, 43, 0.25)'
+                }}
+              >
                 🔑 Iniciar Sesión / Registrarse
               </button>
             )}
@@ -482,14 +559,22 @@ const Servicio = () => {
           )}
 
           {/* MINIMAPA DE MESAS INTERACTIVO */}
-          <div style={{ background: '#1e293b', padding: '20px', borderRadius: '12px', marginBottom: '30px', border: '1px solid #334155' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#fff', marginBottom: '15px' }}>
-              <h4 style={{ margin: 0, fontSize: '1.1rem' }}>📍 Plano interactivo del Salón (Actualizado para {formData.fecha} a las {formData.hora})</h4>
+          <div style={{ background: '#f8fafc', padding: '24px', borderRadius: '16px', marginBottom: '30px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#1e293b', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
+              <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '700' }}>📍 Plano interactivo del Salón (Actualizado para {formData.fecha} a las {formData.hora})</h4>
               <div style={{ display: 'flex', gap: '15px', fontSize: '0.85rem' }}>
-                <span style={{ color: '#22c55e', fontWeight: 'bold' }}>🟢 Disponible</span>
-                <span style={{ color: '#ef4444', fontWeight: 'bold' }}>🔴 Ocupada</span>
-                <span style={{ color: '#64748b', fontWeight: 'bold' }}>🛠️ Mantenimiento</span>
-                <span style={{ color: '#f59e0b', fontWeight: 'bold' }}>🟠 Tu Selección</span>
+                <span style={{ color: '#047857', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#a7f3d0', display: 'inline-block' }}></span> Disponible
+                </span>
+                <span style={{ color: '#b91c1c', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#fecaca', display: 'inline-block' }}></span> Ocupada
+                </span>
+                <span style={{ color: '#475569', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#e2e8f0', display: 'inline-block' }}></span> Mantenimiento
+                </span>
+                <span style={{ color: '#b45309', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#fde68a', display: 'inline-block' }}></span> Tu Selección
+                </span>
               </div>
             </div>
 
@@ -499,9 +584,23 @@ const Servicio = () => {
                 const esMantenimiento = m.esMantenimiento || m.estado === 'Mantenimiento';
                 const estaDeshabilitada = m.ocupada || esMantenimiento || localCerrado;
 
-                let colorBg = esMantenimiento 
-                  ? '#64748b' 
-                  : (m.ocupada ? '#ef4444' : (esMesaSeleccionada ? '#f59e0b' : '#22c55e'));
+                let colorBg = '#a7f3d0';
+                let colorTexto = '#065f46';
+                let estadoTexto = 'LIBRE';
+
+                if (esMantenimiento) {
+                  colorBg = '#e2e8f0';
+                  colorTexto = '#475569';
+                  estadoTexto = 'MANTENIMIENTO';
+                } else if (m.ocupada) {
+                  colorBg = '#fecaca';
+                  colorTexto = '#991b1b';
+                  estadoTexto = 'OCUPADA';
+                } else if (esMesaSeleccionada) {
+                  colorBg = '#fde68a';
+                  colorTexto = '#92400e';
+                  estadoTexto = 'SELECCIONADA';
+                }
 
                 return (
                   <button
@@ -511,22 +610,23 @@ const Servicio = () => {
                     onClick={() => setFormData({ ...formData, mesa: String(m.numero) })}
                     style={{
                       background: colorBg,
-                      color: '#fff',
-                      border: esMesaSeleccionada ? '3px solid #fff' : 'none',
-                      borderRadius: '10px',
-                      padding: '12px 8px',
+                      color: colorTexto,
+                      border: esMesaSeleccionada ? '2px solid #d97706' : '1px solid transparent',
+                      borderRadius: '12px',
+                      padding: '14px 10px',
                       cursor: estaDeshabilitada ? 'not-allowed' : 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      boxShadow: '0 4px 10px rgba(0,0,0,0.2)',
-                      opacity: estaDeshabilitada ? 0.6 : 1
+                      transition: 'all 0.2s ease',
+                      opacity: estaDeshabilitada && !m.ocupada ? 0.7 : 1,
+                      transform: esMesaSeleccionada ? 'scale(1.03)' : 'scale(1)'
                     }}
                   >
-                    <span style={{ fontWeight: 'bold', fontSize: '1.1rem' }}>Mesa {m.numero}</span>
-                    <span style={{ fontSize: '0.75rem' }}>Cap: {m.capacidad} pers</span>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', marginTop: '4px' }}>
-                      {esMantenimiento ? 'MANTENIMIENTO' : (m.ocupada ? 'OCUPADA' : 'LIBRE')}
+                    <span style={{ fontWeight: '700', fontSize: '1.05rem' }}>Mesa {m.numero}</span>
+                    <span style={{ fontSize: '0.75rem', opacity: 0.85, marginTop: '2px' }}>Cap: {m.capacidad} pers</span>
+                    <span style={{ fontSize: '0.68rem', fontWeight: '800', marginTop: '6px' }}>
+                      {estadoTexto}
                     </span>
                   </button>
                 );
@@ -656,14 +756,55 @@ const Servicio = () => {
                     })()}
                   </div>
 
-                  <div className="form-group" style={{ marginBottom: '20px' }}>
+                  <div className="form-group" style={{ marginBottom: '15px' }}>
                     <label style={{ display: 'block', fontWeight: '600', marginBottom: '5px' }}>Notas o Requerimientos Especiales (Opcional)</label>
                     <textarea name="observaciones" value={formData.observaciones} onChange={handleReservaChange} placeholder="Ej: Silla para bebé, alergia a mariscos..." rows="2" style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', resize: 'vertical' }} />
                   </div>
-                  
-                  <button type="submit" disabled={localCerrado || !formData.mesa} style={{ width: '100%', background: (localCerrado || !formData.mesa) ? '#94a3b8' : '#e65c2b', color: 'white', padding: '12px', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: (localCerrado || !formData.mesa) ? 'not-allowed' : 'pointer' }}>
-                    Confirmar Espacio de Reserva
-                  </button>
+
+                  {/* RECUADRO VISUAL: POLÍTICA Y REGLAS DE RESERVA */}
+                  <div style={{ background: '#f8fafc', padding: '14px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '20px', fontSize: '0.8rem', color: '#475569' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <strong style={{ color: '#0f172a', fontSize: '0.85rem' }}>📋 Política de Reservas:</strong>
+                      <button 
+                        type="button" 
+                        onClick={() => setMostrarTerminos(true)} 
+                        style={{ background: 'none', border: 'none', color: '#e65c2b', fontWeight: 'bold', fontSize: '0.75rem', cursor: 'pointer', textDecoration: 'underline' }}
+                      >
+                        Ver Términos Completos 📜
+                      </button>
+                    </div>
+                    <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      <li>⏱️ Tolerancia máxima de <strong>15 minutos</strong> de espera tras la hora pactada.</li>
+                      <li>⌛ Tiempo de permanencia garantizado de <strong>2 horas</strong> por mesa.</li>
+                      <li>📌 Límite de <strong>3 reservas activas por usuario/DNI</strong> para el mismo día.</li>
+                      <li>👥 Los asistentes no deben exceder la capacidad máxima de la mesa seleccionada.</li>
+                    </ul>
+                  </div>
+
+                  {/* BOTÓN DE CONFIRMACIÓN */}
+                  {(() => {
+                    const mesaElegidaObj = mesasMapa.find(m => String(m.numero) === String(formData.mesa));
+                    const estaDeshabilitado = localCerrado || !formData.mesa || (mesaElegidaObj && mesaElegidaObj.ocupada);
+
+                    return (
+                      <button 
+                        type="submit" 
+                        disabled={estaDeshabilitado} 
+                        style={{ 
+                          width: '100%', 
+                          background: estaDeshabilitado ? '#94a3b8' : '#e65c2b', 
+                          color: 'white', 
+                          padding: '12px', 
+                          border: 'none', 
+                          borderRadius: '6px', 
+                          fontWeight: 'bold', 
+                          cursor: estaDeshabilitado ? 'not-allowed' : 'pointer' 
+                        }}
+                      >
+                        {localCerrado ? '🔒 Local Cerrado' : (mesaElegidaObj && mesaElegidaObj.ocupada ? '⛔ Mesa Ocupada en este Turno' : 'Confirmar Espacio de Reserva')}
+                      </button>
+                    );
+                  })()}
                 </form>
               )}
             </div>
@@ -674,6 +815,25 @@ const Servicio = () => {
             </div>
           </div>
         </section>
+      )}
+
+      {/* MODAL DE POLÍTICAS, TÉRMINOS Y CONDICIONES */}
+      {mostrarTerminos && (
+        <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.7)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 9999 }}>
+          <div style={{ background: '#fff', padding: '30px', borderRadius: '12px', width: '90%', maxWidth: '500px', position: 'relative' }}>
+            <button onClick={() => setMostrarTerminos(false)} style={{ position: 'absolute', top: '10px', right: '10px', background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer' }}>❌</button>
+            <h3 style={{ margin: '0 0 15px 0', color: '#0f172a', borderBottom: '2px solid #e65c2b', paddingBottom: '8px' }}>📜 Términos y Condiciones de Reserva</h3>
+            <div style={{ fontSize: '0.85rem', color: '#334155', lineHeight: '1.6', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <p><strong>1. Tolerancia y Puntualidad:</strong> La cevichería mantendrá la reserva activa hasta un máximo de 15 minutos posteriores al horario seleccionado. Transcurrido este margen, la mesa podrá ser reasignada.</p>
+              <p><strong>2. Duración del Servicio:</strong> Cada reserva cuenta con una permanencia máxima garantizada de 2 horas. Si el cliente requiere liberar la mesa antes, el personal procederá a habilitarla en el sistema.</p>
+              <p><strong>3. Límite de Reservas:</strong> Con el fin de evitar acaparamiento, cada cliente (asociado a un DNI/Correo) podrá registrar hasta 3 reservas diarias. Para reservas de grupos grandes o eventos privados, solicitar en administración.</p>
+              <p><strong>4. Capacidad de Mesas:</strong> No se permitirá el ingreso de un número de comensales superior a la capacidad configurada en la mesa elegida.</p>
+            </div>
+            <button onClick={() => setMostrarTerminos(false)} style={{ background: '#e65c2b', color: '#fff', border: 'none', padding: '10px', borderRadius: '8px', fontWeight: 'bold', width: '100%', marginTop: '20px', cursor: 'pointer' }}>
+              Entendido y Acepto
+            </button>
+          </div>
+        </div>
       )}
 
       {/* MODAL DE LOGIN / REGISTRO COMPLETO DE CLIENTES */}

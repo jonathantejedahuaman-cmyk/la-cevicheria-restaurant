@@ -1,241 +1,370 @@
 import React, { useState, useEffect } from 'react';
 
 const PlatosAdmin = () => {
-  const [platos, setPlatos] = useState([]);
-  const [nuevoPlato, setNuevaPlato] = useState({
-    nombre: '',
-    categoria: 'Especialidades',
-    precio: '',
-    precio_oferta: '',
-    stock: 10,
-    img: '/img/ceviche clasico.jpeg'
-  });
-  const [mensaje, setMensaje] = useState('');
-
-  const listaPlatillosBase = [
-    { id: 1, nombre: "Ceviche Clásico", categoria: "Ceviches", precio: 38, precio_oferta: null, stock: 15, estado: "Disponible", img: "/img/ceviche clasico.jpeg", desc: "Pescado fresco marinado en limón del norte, cebolla y ají limo." },
-    { id: 2, nombre: "Ceviche Mixto", categoria: "Ceviches", precio: 45, precio_oferta: 20, stock: 10, estado: "Disponible", img: "/img/ceviche mixto.jpeg", desc: "Combinación de pescado fresco, mixtura de mariscos y conchas." },
-    { id: 3, nombre: "Ceviche Mixto Especial", categoria: "Ceviches", precio: 49, precio_oferta: null, stock: 8, estado: "Disponible", img: "/img/ceviche mixto especial.jpeg", desc: "Nuestra selección premium de mariscos del litoral con toque del chef." },
-    { id: 4, nombre: "Arroz con Mariscos", categoria: "Calientes", precio: 42, precio_oferta: null, stock: 12, estado: "Disponible", img: "/img/arroz con marisco.jpeg", desc: "Arroz criollo sazonado con ají panca y abundante mixtura marina." },
-    { id: 5, nombre: "Causa Acevichada", categoria: "Entradas", precio: 35, precio_oferta: null, stock: 5, estado: "Disponible", img: "/img/causa acevichada.jpeg", desc: "Masa de papa amarilla rellena de cangrejo y coronada con ceviche." },
-    { id: 6, nombre: "Chicharrón de Calamar", categoria: "Frituras", precio: 38, precio_oferta: null, stock: 0, estado: "Agotado", img: "/img/chicharron de calamar.jpeg", desc: "Anillos de calamar crujientes acompañados de yuca frita." },
-    { id: 7, nombre: "Leche de Tigre", categoria: "Entradas", precio: 22, precio_oferta: null, stock: 20, estado: "Disponible", img: "/img/leche de tigre.jpeg", desc: "Concentrado de ceviche puro, trozos de pescado y canchita serrana." },
-    { id: 8, nombre: "Ceviche de Camarones", categoria: "Ceviches", precio: 52, precio_oferta: null, stock: 6, estado: "Disponible", img: "/img/ceviche de camarones.jpeg", desc: "Colitas de camarón seleccionadas cocidas al limón en su punto." },
-    { id: 9, nombre: "Ceviche de Pulpo", categoria: "Ceviches", precio: 48, precio_oferta: null, stock: 7, estado: "Disponible", img: "/img/ceviche de pulpo.jpeg", desc: "Cortes finos de pulpo tierno marinados en limón norteño." },
-    { id: 10, nombre: "Ceviche de Tigre", categoria: "Ceviches", precio: 25, precio_oferta: null, stock: 15, estado: "Disponible", img: "/img/ceviche de tigre.jpeg", desc: "Trozos de pescado sumergidos en nuestra mejor leche de tigre." },
-    { id: 11, nombre: "Coctel de Camarón", categoria: "Entradas", precio: 36, precio_oferta: null, stock: 9, estado: "Disponible", img: "/img/coctel de camaron.jpeg", desc: "Colitas de camarón frescas servidas con palta y salsa golf." },
-    { id: 12, nombre: "Ceviche de Parihuela", categoria: "Calientes", precio: 55, precio_oferta: null, stock: 4, estado: "Disponible", img: "/img/ceviche de parihuela.jpeg", desc: "Explosión concentrada con la esencia de los mejores mariscos." }
+  // Cargar carta inicial o desde localStorage
+  const cartaBase = [
+    { id: 1, nombre: "Ceviche Clásico", precio: 38, precio_oferta: 0, es_oferta: false, stock: 15, img: "/img/ceviche clasico.jpeg", desc: "Pescado fresco marinado en limón del norte.", estado: "Disponible" },
+    { id: 2, nombre: "Ceviche Mixto Especial", precio: 49, precio_oferta: 39.90, es_oferta: true, stock: 10, img: "/img/ceviche mixto especial.jpeg", desc: "Pescado fresco, mixtura de mariscos y conchas.", estado: "Disponible" },
+    { id: 3, nombre: "Arroz con Mariscos", precio: 42, precio_oferta: 0, es_oferta: false, stock: 12, img: "/img/arroz con marisco.jpeg", desc: "Arroz criollo sazonado con ají panca.", estado: "Disponible" }
   ];
 
-  useEffect(() => {
-    const guardados = JSON.parse(localStorage.getItem('platos_carta_admin'));
-    if (guardados && guardados.length > 0) {
-      setPlatos(guardados);
-    } else {
-      setPlatos(listaPlatillosBase);
-      localStorage.setItem('platos_carta_admin', JSON.stringify(listaPlatillosBase));
-    }
-  }, []);
+  const [platos, setPlatos] = useState(() => {
+    return JSON.parse(localStorage.getItem('platos_carta_admin')) || cartaBase;
+  });
 
-  const guardarCambiosLocal = (nuevaLista) => {
-    setPlatos(nuevaLista);
-    localStorage.setItem('platos_carta_admin', JSON.stringify(nuevaLista));
+  const [nuevoPlato, setNuevoPlato] = useState({
+    nombre: '',
+    precio: '',
+    precio_oferta: '',
+    es_oferta: false,
+    stock: 15,
+    desc: '',
+    img: ''
+  });
+
+  const [vistaPreviaImg, setVistaPreviaImg] = useState('');
+
+  // Guardar en localStorage cada vez que la carta cambie
+  useEffect(() => {
+    localStorage.setItem('platos_carta_admin', JSON.stringify(platos));
+  }, [platos]);
+
+  // MANEJAR CARGA DE IMAGEN DESDE LA PC (LECTOR BASE64)
+  const handleImagenChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) { // Límite de 2MB
+        alert("⚠️ La imagen es muy pesada. Por favor selecciona una imagen menor a 2MB.");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setVistaPreviaImg(reader.result);
+        setNuevoPlato(prev => ({ ...prev, img: reader.result }));
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
-  // AGREGAR NUEVO PLATO CON VALIDACIÓN ANTI-DUPLICADOS
-  const handleCrearPlato = (e) => {
+  // REGISTRAR NUEVO PLATO/BEBIDA CON VALIDACIÓN ANTI-DUPLICADOS
+  const handleSubmit = (e) => {
     e.preventDefault();
 
-    const existeDuplicado = platos.some(
-      p => p.nombre.trim().toLowerCase() === nuevoPlato.nombre.trim().toLowerCase()
-    );
-
-    if (existeDuplicado) {
-      alert(`⚠️ Error: El plato "${nuevoPlato.nombre}" ya existe en la carta. Por favor utiliza un nombre diferente.`);
+    if (!nuevoPlato.nombre || !nuevoPlato.precio) {
+      alert("⚠️ Completa al menos el nombre y el precio regular.");
       return;
     }
 
-    const nuevoObj = {
+    // VALIDACIÓN ANTI-DUPLICIDAD
+    const nombreLimpio = nuevoPlato.nombre.trim().toLowerCase();
+    const existePlato = platos.some(p => p.nombre.trim().toLowerCase() === nombreLimpio);
+
+    if (existePlato) {
+      alert(`⚠️ El platillo o bebida "${nuevoPlato.nombre.trim()}" ya existe en la carta. Utiliza un nombre diferente o edita el existente.`);
+      return;
+    }
+
+    if (nuevoPlato.es_oferta && (!nuevoPlato.precio_oferta || Number(nuevoPlato.precio_oferta) >= Number(nuevoPlato.precio))) {
+      alert("⚠️ El precio de oferta debe ser menor al precio regular.");
+      return;
+    }
+
+    const cantStock = Number(nuevoPlato.stock) >= 0 ? Number(nuevoPlato.stock) : 0;
+
+    const platoObj = {
       id: Date.now(),
       nombre: nuevoPlato.nombre.trim(),
-      categoria: nuevoPlato.categoria,
       precio: Number(nuevoPlato.precio),
-      precio_oferta: nuevoPlato.precio_oferta ? Number(nuevoPlato.precio_oferta) : null,
-      stock: Number(nuevoPlato.stock),
-      estado: Number(nuevoPlato.stock) > 0 ? "Disponible" : "Agotado",
-      img: nuevoPlato.img,
-      desc: "Especialidad preparada al instante con los mejores ingredientes marinos."
+      precio_oferta: nuevoPlato.es_oferta ? Number(nuevoPlato.precio_oferta) : 0,
+      es_oferta: nuevoPlato.es_oferta,
+      stock: cantStock,
+      desc: nuevoPlato.desc || 'Platillo especial de la casa.',
+      img: nuevoPlato.img || '/img/ceviche clasico.jpeg',
+      estado: cantStock > 0 ? 'Disponible' : 'Agotado'
     };
 
-    const listaActualizada = [nuevoObj, ...platos];
-    guardarCambiosLocal(listaActualizada);
+    const listaActualizada = [platoObj, ...platos];
+    setPlatos(listaActualizada);
 
-    setMensaje(`✅ ¡Plato "${nuevoPlato.nombre}" agregado con éxito!`);
-    setNuevaPlato({ nombre: '', categoria: 'Especialidades', precio: '', precio_oferta: '', stock: 10, img: '/img/ceviche clasico.jpeg' });
-    setTimeout(() => setMensaje(''), 4000);
+    // Limpiar formulario
+    setNuevoPlato({ nombre: '', precio: '', precio_oferta: '', es_oferta: false, stock: 15, desc: '', img: '' });
+    setVistaPreviaImg('');
+    alert("✅ Platillo agregado exitosamente a la carta.");
   };
 
-  // EDITAR PRECIO DE OFERTA
-  const handleEditarOferta = (id, oferta) => {
+  // CAMBIAR/EDITAR EL STOCK DE UN PLATO EXISTENTE
+  const cambiarStockPlato = (id) => {
+    const plato = platos.find(p => p.id === id);
+    if (!plato) return;
+
+    const nuevoStockInput = prompt(`Ingresa la nueva cantidad en STOCK para "${plato.nombre}":`, plato.stock);
+
+    if (nuevoStockInput !== null && !isNaN(nuevoStockInput) && nuevoStockInput.trim() !== '') {
+      const nuevoStock = Math.max(0, parseInt(nuevoStockInput, 10));
+      const listaActualizada = platos.map(p => {
+        if (p.id === id) {
+          return {
+            ...p,
+            stock: nuevoStock,
+            estado: nuevoStock === 0 ? 'Agotado' : 'Disponible'
+          };
+        }
+        return p;
+      });
+      setPlatos(listaActualizada);
+    }
+  };
+
+  // ACTIVAR / DESACTIVAR / MODIFICAR OFERTA
+  const toggleOfertaPlato = (id) => {
+    const plato = platos.find(p => p.id === id);
+    if (!plato) return;
+
+    if (plato.es_oferta) {
+      const listaActualizada = platos.map(p => p.id === id ? { ...p, es_oferta: false, precio_oferta: 0 } : p);
+      setPlatos(listaActualizada);
+    } else {
+      const nuevoPrecio = prompt(`Ingresa el PRECIO DE OFERTA para "${plato.nombre}" (Precio normal: S/. ${plato.precio}):`, (plato.precio * 0.85).toFixed(2));
+      
+      if (nuevoPrecio !== null && Number(nuevoPrecio) > 0 && Number(nuevoPrecio) < plato.precio) {
+        const listaActualizada = platos.map(p => p.id === id ? { ...p, es_oferta: true, precio_oferta: Number(nuevoPrecio) } : p);
+        setPlatos(listaActualizada);
+      } else if (nuevoPrecio !== null) {
+        alert("⚠️ El precio de oferta debe ser un número válido y menor al precio regular.");
+      }
+    }
+  };
+
+  // CAMBIAR ESTADO DE STOCK/AGOTADO RÁPIDO
+  const toggleEstado = (id) => {
     const listaActualizada = platos.map(p => {
       if (p.id === id) {
-        return { ...p, precio_oferta: oferta ? Number(oferta) : null };
+        const nuevoE = p.estado === 'Agotado' ? 'Disponible' : 'Agotado';
+        return { ...p, estado: nuevoE, stock: nuevoE === 'Agotado' ? 0 : 10 };
       }
       return p;
     });
-    guardarCambiosLocal(listaActualizada);
+    setPlatos(listaActualizada);
   };
 
-  // EDITAR STOCK DINÁMICAMENTE
-  const handleEditarStock = (id, nuevoStock) => {
-    const numStock = Math.max(0, Number(nuevoStock));
-    const listaActualizada = platos.map(p => {
-      if (p.id === id) {
-        return { 
-          ...p, 
-          stock: numStock,
-          estado: numStock === 0 ? "Agotado" : p.estado 
-        };
-      }
-      return p;
-    });
-    guardarCambiosLocal(listaActualizada);
-  };
-
-  // ALTERNAR ESTADO (DISPONIBLE / AGOTADO) CON UN CLIC
-  const toggleEstadoPlato = (id) => {
-    const listaActualizada = platos.map(p => {
-      if (p.id === id) {
-        const nuevoEstado = p.estado === "Disponible" ? "Agotado" : "Disponible";
-        return { 
-          ...p, 
-          estado: nuevoEstado,
-          stock: nuevoEstado === "Agotado" ? 0 : (p.stock === 0 ? 10 : p.stock)
-        };
-      }
-      return p;
-    });
-    guardarCambiosLocal(listaActualizada);
+  // ELIMINAR PLATO
+  const eliminarPlato = (id) => {
+    if (window.confirm("¿Seguro que deseas eliminar este elemento de la carta?")) {
+      const listaActualizada = platos.filter(p => p.id !== id);
+      setPlatos(listaActualizada);
+    }
   };
 
   return (
-    <div style={{ color: '#fff', padding: '10px' }}>
-      <h2>🍽️ Gestión de Carta, Precios de Oferta y Stock</h2>
-      <p style={{ color: '#94a3b8' }}>Agrega nuevos platillos, modifica el inventario de porciones y cambia el estado de disponibilidad en tiempo real.</p>
+    <div style={{ padding: '30px', color: '#f8fafc' }}>
+      <h2>🍲 Gestión de Carta, Stock, Ofertas y Platos</h2>
+      <p style={{ color: '#94a3b8', marginBottom: '25px' }}>
+        Administra las porciones disponibles (stock), aplica precios promocionales y sube fotos desde tu PC.
+      </p>
 
-      {mensaje && (
-        <div style={{ background: '#16a34a', color: '#fff', padding: '12px 20px', borderRadius: '8px', fontWeight: 'bold', marginBottom: '20px' }}>
-          {mensaje}
-        </div>
-      )}
+      {/* FORMULARIO DE REGISTRO */}
+      <div style={{ background: '#1e293b', padding: '25px', borderRadius: '12px', border: '1px solid #334155', marginBottom: '35px' }}>
+        <h3 style={{ margin: '0 0 20px 0', fontSize: '1.1rem', color: '#f8fafc' }}>➕ Agregar Nuevo Platillo o Bebida</h3>
+        
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', color: '#94a3b8', marginBottom: '5px' }}>Nombre del Plato / Bebida</label>
+            <input
+              type="text"
+              placeholder="Ej: Chicha Morada 1L / Ceviche Especial"
+              value={nuevoPlato.nombre}
+              onChange={(e) => setNuevoPlato({ ...nuevoPlato, nombre: e.target.value })}
+              required
+              style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff' }}
+            />
+          </div>
 
-      {/* SECCIÓN 1: AGREGAR NUEVO PLATO */}
-      <div style={{ background: '#1e293b', padding: '20px', borderRadius: '12px', border: '1px solid #334155', marginBottom: '30px' }}>
-        <h3 style={{ margin: '0 0 15px 0', color: '#f59e0b' }}>➕ Registrar Nuevo Plato en la Carta</h3>
-        <form onSubmit={handleCrearPlato} style={{ display: 'flex', flexWrap: 'wrap', gap: '15px', alignItems: 'center' }}>
-          <input 
-            type="text" 
-            placeholder="Nombre del Plato (Ej: Ceviche Aeropuerto)" 
-            value={nuevoPlato.nombre} 
-            onChange={(e) => setNuevaPlato({ ...nuevoPlato, nombre: e.target.value })}
-            required 
-            style={{ padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff', flex: '1 1 200px' }}
-          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', color: '#94a3b8', marginBottom: '5px' }}>Precio Regular (S/.)</label>
+              <input
+                type="number"
+                step="0.5"
+                placeholder="Ej: 45.00"
+                value={nuevoPlato.precio}
+                onChange={(e) => setNuevoPlato({ ...nuevoPlato, precio: e.target.value })}
+                required
+                style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', color: '#94a3b8', marginBottom: '5px' }}>📦 Stock de Porciones</label>
+              <input
+                type="number"
+                min="0"
+                placeholder="Ej: 15"
+                value={nuevoPlato.stock}
+                onChange={(e) => setNuevoPlato({ ...nuevoPlato, stock: e.target.value })}
+                required
+                style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #38bdf8', background: '#0f172a', color: '#38bdf8', fontWeight: 'bold' }}
+              />
+            </div>
+          </div>
 
-          <input 
-            type="number" 
-            step="0.10"
-            placeholder="Precio Regular (S/.)" 
-            value={nuevoPlato.precio} 
-            onChange={(e) => setNuevaPlato({ ...nuevoPlato, precio: e.target.value })}
-            required 
-            style={{ padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff', width: '150px' }}
-          />
+          {/* CONFIGURACIÓN DE OFERTA */}
+          <div style={{ gridColumn: 'span 2', background: '#0f172a', padding: '15px', borderRadius: '8px', border: '1px solid #334155', display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', color: '#f8fafc', fontWeight: 'bold' }}>
+              <input
+                type="checkbox"
+                checked={nuevoPlato.es_oferta}
+                onChange={(e) => setNuevoPlato({ ...nuevoPlato, es_oferta: e.target.checked })}
+                style={{ width: '18px', height: '18px', accentColor: '#e65c2b', cursor: 'pointer' }}
+              />
+              🔥 ¿Activar Precio de Oferta Promocional?
+            </label>
 
-          <input 
-            type="number" 
-            step="0.10"
-            placeholder="Precio Oferta (Opcional)" 
-            value={nuevoPlato.precio_oferta} 
-            onChange={(e) => setNuevaPlato({ ...nuevoPlato, precio_oferta: e.target.value })}
-            style={{ padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff', width: '150px' }}
-          />
+            {nuevoPlato.es_oferta && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Precio Promocional (S/.):</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  placeholder="Ej: 38.00"
+                  value={nuevoPlato.precio_oferta}
+                  onChange={(e) => setNuevoPlato({ ...nuevoPlato, precio_oferta: e.target.value })}
+                  required={nuevoPlato.es_oferta}
+                  style={{ width: '120px', padding: '8px', borderRadius: '6px', border: '1px solid #22c55e', background: '#1e293b', color: '#22c55e', fontWeight: 'bold' }}
+                />
+              </div>
+            )}
+          </div>
 
-          <input 
-            type="number" 
-            placeholder="Stock Inicial" 
-            value={nuevoPlato.stock} 
-            onChange={(e) => setNuevaPlato({ ...nuevoPlato, stock: e.target.value })}
-            required 
-            style={{ padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff', width: '110px' }}
-          />
+          <div style={{ gridColumn: 'span 2' }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', color: '#94a3b8', marginBottom: '5px' }}>Descripción Corta</label>
+            <textarea
+              placeholder="Ingredientes o detalles principales..."
+              rows="2"
+              value={nuevoPlato.desc}
+              onChange={(e) => setNuevoPlato({ ...nuevoPlato, desc: e.target.value })}
+              style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #475569', background: '#0f172a', color: '#fff', resize: 'vertical' }}
+            />
+          </div>
 
-          <button 
-            type="submit" 
-            style={{ background: '#e65c2b', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}
-          >
-            Guardar Plato
-          </button>
+          {/* CARGA DE FOTO DESDE PC */}
+          <div style={{ gridColumn: 'span 2', background: '#0f172a', padding: '15px', borderRadius: '8px', border: '1px dashed #475569', display: 'flex', alignItems: 'center', gap: '20px' }}>
+            <div style={{ flexGrow: 1 }}>
+              <label style={{ display: 'block', fontSize: '0.9rem', color: '#f8fafc', fontWeight: 'bold', marginBottom: '5px' }}>
+                📷 Cargar Imagen Referencial desde tu PC
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImagenChange}
+                style={{ color: '#94a3b8', fontSize: '0.85rem', cursor: 'pointer' }}
+              />
+            </div>
+
+            {vistaPreviaImg && (
+              <div style={{ textAlign: 'center' }}>
+                <span style={{ fontSize: '0.75rem', color: '#a7f3d0', display: 'block', marginBottom: '4px' }}>Vista Previa:</span>
+                <img
+                  src={vistaPreviaImg}
+                  alt="Vista previa"
+                  style={{ width: '65px', height: '65px', objectFit: 'cover', borderRadius: '8px', border: '2px solid #e65c2b' }}
+                />
+              </div>
+            )}
+          </div>
+
+          <div style={{ gridColumn: 'span 2', textAlign: 'right' }}>
+            <button
+              type="submit"
+              style={{ background: '#e65c2b', color: '#fff', border: 'none', padding: '12px 25px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.95rem' }}
+            >
+              🚀 Guardar en la Carta
+            </button>
+          </div>
         </form>
       </div>
 
-      {/* SECCIÓN 2: TABLA DE PLATOS EDITABLE */}
-      <div style={{ background: '#1e293b', padding: '20px', borderRadius: '12px', border: '1px solid #334155' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', color: '#fff' }}>
-          <thead>
-            <tr style={{ borderBottom: '2px solid #334155', color: '#f59e0b' }}>
-              <th style={{ padding: '10px' }}>Producto</th>
-              <th style={{ padding: '10px' }}>Precio Regular</th>
-              <th style={{ padding: '10px' }}>Precio Oferta</th>
-              <th style={{ padding: '10px' }}>Stock (Porciones)</th>
-              <th style={{ padding: '10px' }}>Estado (Clic para cambiar)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {platos.map(p => (
-              <tr key={p.id} style={{ borderBottom: '1px solid #334155' }}>
-                <td style={{ padding: '10px', fontWeight: 'bold' }}>{p.nombre}</td>
-                <td style={{ padding: '10px', color: '#e65c2b', fontWeight: 'bold' }}>S/. {Number(p.precio).toFixed(2)}</td>
-                <td style={{ padding: '10px' }}>
-                  <input 
-                    type="number" 
-                    placeholder="Sin oferta"
-                    value={p.precio_oferta || ''} 
-                    onChange={(e) => handleEditarOferta(p.id, e.target.value)}
-                    style={{ padding: '6px', borderRadius: '4px', border: '1px solid #475569', background: '#0f172a', color: '#16a34a', fontWeight: 'bold', width: '100px' }}
-                  />
-                </td>
-                <td style={{ padding: '10px' }}>
-                  <input 
-                    type="number" 
-                    min="0"
-                    value={p.stock !== undefined ? p.stock : 0} 
-                    onChange={(e) => handleEditarStock(p.id, e.target.value)}
-                    style={{ padding: '6px', borderRadius: '4px', border: '1px solid #475569', background: '#0f172a', color: '#fff', fontWeight: 'bold', width: '80px' }}
-                  /> und.
-                </td>
-                <td style={{ padding: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={() => toggleEstadoPlato(p.id)}
-                    style={{
-                      background: p.estado === "Disponible" && p.stock > 0 ? '#16a34a' : '#dc2626',
-                      color: '#fff',
-                      border: 'none',
-                      padding: '6px 12px',
-                      borderRadius: '6px',
-                      fontSize: '0.85rem',
-                      fontWeight: 'bold',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {p.estado === "Disponible" && p.stock > 0 ? '🟢 Disponible' : '🔴 Agotado'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* LISTADO DE LA CARTA ACTUAL */}
+      <div style={{ background: '#1e293b', padding: '25px', borderRadius: '12px', border: '1px solid #334155' }}>
+        <h3 style={{ margin: '0 0 20px 0', fontSize: '1.1rem', color: '#f8fafc' }}>📋 Platos y Bebidas Registrados</h3>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '20px' }}>
+          {platos.map((p) => {
+            const tieneOferta = p.es_oferta && Number(p.precio_oferta) > 0;
+
+            return (
+              <div key={p.id} style={{ background: '#0f172a', border: tieneOferta ? '1px solid #22c55e' : '1px solid #334155', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+                {tieneOferta && (
+                  <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#22c55e', color: '#fff', padding: '4px 8px', borderRadius: '6px', fontSize: '0.7rem', fontWeight: 'bold' }}>
+                    🔥 EN OFERTA
+                  </span>
+                )}
+                
+                <img src={p.img} alt={p.nombre} style={{ width: '100%', height: '140px', objectFit: 'cover' }} />
+                
+                <div style={{ padding: '15px', flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
+                    <strong style={{ fontSize: '1rem', color: '#fff' }}>{p.nombre}</strong>
+                  </div>
+
+                  {/* PRECIOS Y DESCUENTOS */}
+                  <div style={{ marginBottom: '8px' }}>
+                    {tieneOferta ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ textDecoration: 'line-through', color: '#94a3b8', fontSize: '0.85rem' }}>
+                          S/. {Number(p.precio).toFixed(2)}
+                        </span>
+                        <span style={{ color: '#22c55e', fontWeight: 'bold', fontSize: '1.05rem' }}>
+                          🔥 S/. {Number(p.precio_oferta).toFixed(2)}
+                        </span>
+                      </div>
+                    ) : (
+                      <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '1rem' }}>
+                        S/. {Number(p.precio).toFixed(2)}
+                      </span>
+                    )}
+                  </div>
+
+                  <p style={{ fontSize: '0.8rem', color: '#94a3b8', flexGrow: 1, margin: '0 0 10px 0' }}>{p.desc}</p>
+                  
+                  {/* CAJA DE CONTROL DE STOCK */}
+                  <div style={{ background: '#1e293b', padding: '8px 12px', borderRadius: '6px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid #334155' }}>
+                    <span style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+                      Stock: <strong style={{ color: p.stock > 0 ? '#38bdf8' : '#ef4444', fontSize: '0.95rem' }}>{p.stock}</strong> porciones
+                    </span>
+                    <button
+                      onClick={() => cambiarStockPlato(p.id)}
+                      style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '4px 8px', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 'bold', cursor: 'pointer' }}
+                    >
+                      ✏️ Editar Stock
+                    </button>
+                  </div>
+
+                  {/* ACCIONES DEL ADMIN */}
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => toggleOfertaPlato(p.id)}
+                      style={{ flexGrow: 1, background: tieneOferta ? '#334155' : '#16a34a', color: '#fff', border: 'none', padding: '6px', borderRadius: '5px', fontWeight: 'bold', fontSize: '0.75rem', cursor: 'pointer' }}
+                    >
+                      {tieneOferta ? '❌ Quitar Oferta' : '🔥 Poner Oferta'}
+                    </button>
+                    <button
+                      onClick={() => toggleEstado(p.id)}
+                      style={{ background: p.estado === 'Agotado' ? '#10b981' : '#f59e0b', color: '#fff', border: 'none', padding: '6px', borderRadius: '5px', fontWeight: 'bold', fontSize: '0.75rem', cursor: 'pointer' }}
+                    >
+                      {p.estado === 'Agotado' ? 'Habilitar' : 'Agotar'}
+                    </button>
+                    <button
+                      onClick={() => eliminarPlato(p.id)}
+                      style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '6px 8px', borderRadius: '5px', fontWeight: 'bold', fontSize: '0.75rem', cursor: 'pointer' }}
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
